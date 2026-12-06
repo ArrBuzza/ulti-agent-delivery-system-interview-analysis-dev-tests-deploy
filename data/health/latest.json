@@ -1,0 +1,185 @@
+{
+  "generatedAt": "2026-12-06T21:16:33.431Z",
+  "gateways": [
+    {
+      "gateway": "google",
+      "keyFp": "no-key",
+      "hasKey": false,
+      "modelsCount": 0,
+      "modelsError": "нет ключа",
+      "testFast": {
+        "model": "gemini-3.5-flash-lite",
+        "ok": false,
+        "latencyMs": 93,
+        "status": 400,
+        "error": "HTTP 400: [{\n  \"error\": {\n    \"code\": 400,\n    \"message\": \"API key not valid. Please pass a valid API key.\",\n    \"status\": \"INVALI",
+        "chars": 0
+      },
+      "testJson": {
+        "model": "gemini-4-hydrogen",
+        "ok": false,
+        "latencyMs": 21,
+        "status": 400,
+        "error": "HTTP 400: [{\n  \"error\": {\n    \"code\": 400,\n    \"message\": \"API key not valid. Please pass a valid API key.\",\n    \"status\": \"INVALI",
+        "chars": 0
+      }
+    },
+    {
+      "gateway": "groq",
+      "keyFp": "7a2d6d29",
+      "hasKey": true,
+      "modelsCount": 11,
+      "modelsError": null,
+      "testFast": {
+        "model": "meta-llama/llama-prompt-guard-2-22m",
+        "ok": true,
+        "latencyMs": 146,
+        "status": 200,
+        "chars": 21
+      },
+      "testJson": {
+        "model": "canopylabs/orpheus-v1-english",
+        "ok": false,
+        "latencyMs": 25,
+        "status": 400,
+        "error": "HTTP 400: {\"error\":{\"message\":\"The model `canopylabs/orpheus-v1-english` requires terms acceptance. Please have the org admin acce",
+        "chars": 0
+      }
+    },
+    {
+      "gateway": "deepseek",
+      "keyFp": "4713a7d8",
+      "hasKey": true,
+      "modelsCount": 2,
+      "modelsError": null,
+      "testFast": {
+        "model": "deepseek-flash",
+        "ok": true,
+        "latencyMs": 577,
+        "status": 200,
+        "chars": 2
+      },
+      "testJson": {
+        "model": "deepseek-v4-pro",
+        "ok": true,
+        "latencyMs": 1220,
+        "status": 200,
+        "chars": 26
+      }
+    },
+    {
+      "gateway": "cloudflare",
+      "keyFp": "7eab8d79",
+      "hasKey": true,
+      "modelsCount": 0,
+      "modelsError": "нет эндпоинта /models",
+      "testFast": {
+        "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        "ok": true,
+        "latencyMs": 1524,
+        "status": 200,
+        "chars": 2
+      },
+      "testJson": {
+        "model": "@cf/meta/llama-3.1-8b-instruct",
+        "ok": false,
+        "latencyMs": 85,
+        "status": 410,
+        "error": "HTTP 410: {\"errors\":[{\"message\":\"AiError: Model has been deprecated: @cf/meta/infire-llama-3.1-8b-instruct was deprecated on 2026-",
+        "chars": 0
+      }
+    },
+    {
+      "gateway": "modelscope",
+      "keyFp": "2d4666bb",
+      "hasKey": true,
+      "modelsCount": 40,
+      "modelsError": null,
+      "testFast": {
+        "model": "deepseek-ai/DeepSeek-V4-Flash-0731",
+        "ok": false,
+        "latencyMs": 958,
+        "status": 401,
+        "error": "HTTP 401: {\"error\":{\"message\":\"Authentication failed, please make sure that a valid ModelScope token is supplied.\",\"request_id\":\"4",
+        "chars": 0
+      },
+      "testJson": {
+        "model": "deepseek-ai/DeepSeek-V4-Pro",
+        "ok": false,
+        "latencyMs": 254,
+        "status": 401,
+        "error": "HTTP 401: {\"error\":{\"message\":\"Authentication failed, please make sure that a valid ModelScope token is supplied.\",\"request_id\":\"c",
+        "chars": 0
+      }
+    },
+    {
+      "gateway": "requesty",
+      "keyFp": "7d6ac15b",
+      "hasKey": true,
+      "modelsCount": 0,
+      "modelsError": "HTTP 403",
+      "testFast": {
+        "model": "nvidia/nemotron-3-ultra-550b-a55b",
+        "ok": false,
+        "latencyMs": 36,
+        "status": 403,
+        "error": "HTTP 403: {\"error\":{\"origin\":\"router\",\"message\":\"Invalid authorization token\"}}\n",
+        "chars": 0
+      },
+      "testJson": {
+        "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "ok": false,
+        "latencyMs": 10,
+        "status": 403,
+        "error": "HTTP 403: {\"error\":{\"origin\":\"router\",\"message\":\"Invalid authorization token\"}}\n",
+        "chars": 0
+      }
+    },
+    {
+      "gateway": "inferx",
+      "keyFp": "32d8dd28",
+      "hasKey": true,
+      "modelsCount": 0,
+      "modelsError": "HTTP 401",
+      "testFast": {
+        "model": "deepseek-v4-flash-0731",
+        "ok": false,
+        "latencyMs": 318,
+        "status": 401,
+        "error": "HTTP 401: invalid auth token",
+        "chars": 0
+      },
+      "testJson": {
+        "model": "glm-5.3-flash",
+        "ok": false,
+        "latencyMs": 108,
+        "status": 401,
+        "error": "HTTP 401: invalid auth token",
+        "chars": 0
+      }
+    },
+    {
+      "gateway": "liquid",
+      "keyFp": "1b009288",
+      "hasKey": true,
+      "modelsCount": 0,
+      "modelsError": "HTTP 404",
+      "testFast": {
+        "model": "lfm3-1.7b",
+        "ok": false,
+        "latencyMs": 224,
+        "status": 404,
+        "error": "HTTP 404: <!DOCTYPE html><html data-dpl-id=\"c3a35606ce6248915c5404c3cee4d1a133593cc6\" lang=\"en\" class=\"_2PEFoa_variable N1U3QW_var",
+        "chars": 0
+      },
+      "testJson": {
+        "model": "lfm2.5-24b-a2b",
+        "ok": false,
+        "latencyMs": 426,
+        "status": 404,
+        "error": "HTTP 404: <!DOCTYPE html><html data-dpl-id=\"c3a35606ce6248915c5404c3cee4d1a133593cc6\" lang=\"en\" class=\"_2PEFoa_variable N1U3QW_var",
+        "chars": 0
+      }
+    }
+  ]
+}
