@@ -82,9 +82,7 @@ const GATEWAYS: Record<string, { baseUrl: string; keyEnv: string | null; modelsU
   inferx: { baseUrl: "https://model.inferx.net/endpoints/v1", keyEnv: "INFERX_API_KEY", modelsUrl: "https://model.inferx.net/endpoints/v1/models" },
   liquid: { baseUrl: "https://api.liquid.ai/v1", keyEnv: "LIQUID_API_KEY", modelsUrl: "https://api.liquid.ai/v1/models" },
 };
-// Временно отключён: api.liquid.ai/v1/models отдаёт HTML, а не JSON.
-delete GATEWAYS.liquid;
-delete TEST_MODELS.liquid;
+// Liquid AI временно отключён: api.liquid.ai/v1/models отдаёт HTML, а не JSON.
 
 // Тестовые модели для каждого шлюза (попробуем их, если есть в списке)
 const TEST_MODELS: Record<string, string[]> = {
