@@ -3,11 +3,17 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20" },
-  "workspaces": ["apps/*", "packages/*"],
+  "engines": {
+    "node": ">=20"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "dev": "npm run dev -w @agent-lab/bot",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "start": "npm run start -w @agent-lab/bot",
+    "typecheck": "npm run typecheck -w @agent-lab/bot"
   },
   "devDependencies": {
     "@types/node": "^22.10.5",
