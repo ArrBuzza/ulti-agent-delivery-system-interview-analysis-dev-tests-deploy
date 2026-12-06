@@ -1,7 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { config } from "dotenv";
-import { Bot } from "grammy";
+import { Bot, InlineKeyboard } from "grammy";
 import {
   chat,
   chatStream,
@@ -28,6 +28,16 @@ const MAX_MESSAGES = 12;
 const EDIT_INTERVAL_MS = numEnv("EDIT_INTERVAL_MS", 800);
 
 const startedAt = Date.now();
+
+// Активные запросы по чатам: контроллер отмены, флаг прерывания, последнее сообщение для повтора
+type ActiveRequest = {
+  controller: AbortController;
+  aborted: boolean;
+  messages: ChatMessage[];
+  tier: "fast" | "standard" | "deep" | undefined;
+  userText: string;
+};
+const activeRequests = new Map<number, ActiveRequest>();
 
 function numEnv(name: string, fallback: number): number {
   const p = Number(process.env[name]);
@@ -133,6 +143,7 @@ bot.command("reset", (ctx) => {
   const chatId = ctx.chat?.id ?? ctx.from?.id ?? 0;
   history.delete(chatId);
   mode.delete(chatId);
+  activeRequests.delete(chatId);
   return ctx.reply("Контекст очищен.");
 });
 
@@ -157,6 +168,7 @@ bot.command("help", (ctx) =>
       "Что я умею:",
       "— отвечать через модели с автоматическим выбором (быстро / стандарт / глубоко);",
       "— стримить ответ: текст появляется по мере генерации;",
+      "— прерывать генерацию кнопкой ⏹️ под сообщением и повторять её кнопкой 🔄;",
       "— помнить последние 12 сообщений;",
       "— показывать статус моделей и квот (/status, /models);",
       "— очищать контекст (/reset).",
@@ -176,6 +188,70 @@ function setHistory(chatId: number, messages: ChatMessage[]): void {
   history.set(chatId, messages.slice(-MAX_MESSAGES));
 }
 
+function abortButtons(chatId: number): InlineKeyboard {
+  return new InlineKeyboard()
+    .text("⏹️ Прервать", `abort:${chatId}`)
+    .text("🔄 Повторить", `retry:${chatId}`);
+}
+
+function retryButtons(chatId: number): InlineKeyboard {
+  return new InlineKeyboard().text("🔄 Повторить", `retry:${chatId}`);
+}
+
+async function runStream(ctx: any, chatId: number, active: ActiveRequest, ackMsg: any): Promise<void> {
+  const forcedMode = active.tier;
+  let finalText = "";
+  let abortedLocally = false;
+
+  await ctx.replyWithChatAction("typing").catch(() => undefined);
+  const typing = setInterval(() => void ctx.replyWithChatAction("typing").catch(() => undefined), 4500);
+
+  try {
+    const streamResult = await chatStream(
+      {
+        messages: active.messages.slice(-MAX_MESSAGES),
+        system: SYSTEM_PROMPT,
+        tier: forcedMode,
+        stream: true,
+      },
+      (chunk: StreamChunk) => {
+        if (active.aborted || abortedLocally) return;
+        if (chunk.done) return;
+        finalText += chunk.text;
+      },
+    );
+
+    if (active.aborted) return;
+
+    const answer = plain(finalText);
+    setHistory(chatId, [...active.messages, { role: "assistant", content: answer }]);
+    activeRequests.delete(chatId);
+    for (const part of chunks(answer)) {
+      if (ackMsg) {
+        try { await ctx.editMessageText(part); } catch { await ctx.reply(part); }
+        ackMsg = null;
+      } else {
+        await ctx.reply(part);
+      }
+    }
+  } catch (err) {
+    if (active.aborted) return;
+    const message =
+      err instanceof RouterError
+        ? [err.message, ...err.details.slice(-3)].join("\n")
+        : err instanceof Error ? err.message : String(err);
+    const text = `Не смог ответить.\n\n${message}`.slice(0, 3500);
+    if (ackMsg) {
+      try { await ctx.editMessageText(text); } catch { await ctx.reply(text); }
+    } else {
+      await ctx.reply(text);
+    }
+    activeRequests.delete(chatId);
+  } finally {
+    clearInterval(typing);
+  }
+}
+
 bot.on("message:text", async (ctx) => {
   const chatId = ctx.message.chat.id;
   const text = ctx.message.text.trim();
@@ -190,66 +266,99 @@ bot.on("message:text", async (ctx) => {
     return;
   }
 
+  // Прерываем предыдущий активный запрос этого чата, если есть
+  const prev = activeRequests.get(chatId);
+  if (prev) {
+    prev.aborted = true;
+    prev.controller.abort();
+    activeRequests.delete(chatId);
+  }
+
   const previous = getHistory(chatId);
   const messages: ChatMessage[] = [...previous, { role: "user", content: text }];
   const forcedMode = mode.get(chatId);
 
-  // Немедленный подтверждающий ответ
+  const controller = new AbortController();
+  const active: ActiveRequest = { controller, aborted: false, messages, tier: forcedMode, userText: text };
+  activeRequests.set(chatId, active);
+
+  // Немедленный подтверждающий ответ с кнопками
   let ackMsg: any;
   try {
-    ackMsg = await ctx.reply("Принял. Думаю…");
+    ackMsg = await ctx.reply("Принял. Думаю…", { reply_markup: abortButtons(chatId) });
   } catch {
     ackMsg = null;
   }
 
-  await ctx.replyWithChatAction("typing").catch(() => undefined);
-  const typing = setInterval(() => void ctx.replyWithChatAction("typing").catch(() => undefined), 4500);
+  void runStream(ctx, chatId, active, ackMsg);
+});
 
-  let finalText = "";
-  let provider = "";
-  let model = "";
-  let tier = "";
-  let attempts = 0;
+// Обработка нажатий inline-кнопок: прервать / повторить
+bot.on("callback_query:data", async (ctx) => {
+  const data = ctx.callbackQuery.data;
+  const chatId = ctx.chat?.id ?? ctx.from?.id ?? 0;
 
-  try {
-    const streamResult = await chatStream(
-      { messages: messages.slice(-MAX_MESSAGES), system: SYSTEM_PROMPT, tier: forcedMode, stream: true },
-      (chunk: StreamChunk) => {
-        if (chunk.done) return;
-        finalText += chunk.text;
-      },
-    );
-    provider = streamResult.provider;
-    model = streamResult.model;
-    tier = streamResult.tier;
-    attempts = streamResult.attempts;
+  if (!data) return await ctx.answerCallbackQuery();
 
-    // После получения полного ответа — разбиваем на сообщения и отправляем
-    const answer = plain(finalText);
-    setHistory(chatId, [...messages, { role: "assistant", content: answer }]);
-    for (const part of chunks(answer)) {
-      if (ackMsg) {
-        try { await ctx.editMessageText(part); } catch { await ctx.reply(part); }
-        ackMsg = null; // только первый реплей заменяем
-      } else {
-        await ctx.reply(part);
-      }
+  if (data.startsWith("abort:")) {
+    const targetChatId = Number(data.split(":")[1]);
+    if (targetChatId !== chatId) return await ctx.answerCallbackQuery("Не ваш чат");
+
+    const active = activeRequests.get(targetChatId);
+    if (!active) {
+      return await ctx.answerCallbackQuery("Нет активного запроса для прерывания");
     }
-  } catch (err) {
-    setHistory(chatId, previous);
-    const message =
-      err instanceof RouterError
-        ? [err.message, ...err.details.slice(-3)].join("\n")
-        : err instanceof Error ? err.message : String(err);
-    const text = `Не смог ответить.\n\n${message}`.slice(0, 3500);
-    if (ackMsg) {
-      try { await ctx.editMessageText(text); } catch { await ctx.reply(text); }
-    } else {
-      await ctx.reply(text);
+
+    active.aborted = true;
+    active.controller.abort();
+    activeRequests.delete(targetChatId);
+
+    try {
+      await ctx.editMessageText("⏹️ Прервано вами.", { reply_markup: retryButtons(targetChatId) });
+    } catch {
+      await ctx.reply("⏹️ Прервано вами.", { reply_markup: retryButtons(targetChatId) });
     }
-  } finally {
-    clearInterval(typing);
+    await ctx.answerCallbackQuery("Запрос прерван");
+    return;
   }
+
+  if (data.startsWith("retry:")) {
+    const targetChatId = Number(data.split(":")[1]);
+    if (targetChatId !== chatId) return await ctx.answerCallbackQuery("Не ваш чат");
+
+    const active = activeRequests.get(targetChatId);
+    if (active && !active.aborted) {
+      return await ctx.answerCallbackQuery("Уже есть активный запрос. Дождитесь или прервите его.");
+    }
+
+    // Восстанавливаем последнее пользовательское сообщение из истории
+    const prevMessages = getHistory(targetChatId);
+    const lastUser = [...prevMessages].reverse().find((m) => m.role === "user");
+    if (!lastUser) {
+      return await ctx.answerCallbackQuery("Нет предыдущего запроса для повтора");
+    }
+
+    const forcedMode = mode.get(targetChatId);
+    const messages: ChatMessage[] = [...prevMessages, { role: "user", content: lastUser.content }];
+
+    const controller = new AbortController();
+    const activeReq: ActiveRequest = { controller, aborted: false, messages, tier: forcedMode, userText: lastUser.content };
+    activeRequests.set(targetChatId, activeReq);
+
+    let ackMsg: any;
+    try {
+      ackMsg = await ctx.reply("Повторяю…", { reply_markup: abortButtons(targetChatId) });
+    } catch {
+      ackMsg = null;
+    }
+
+    void runStream(ctx, targetChatId, activeReq, ackMsg);
+
+    await ctx.answerCallbackQuery("Повторяю");
+    return;
+  }
+
+  await ctx.answerCallbackQuery();
 });
 
 bot.catch((err) => console.error("[bot]", err.error));
