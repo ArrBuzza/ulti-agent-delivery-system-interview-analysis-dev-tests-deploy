@@ -5,7 +5,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-const root = path.resolve(process.cwd(), "..");
+const root = process.cwd();
 const envPath = path.join(root, ".env.local");
 
 // --- загрузка .env.local вручную (чтобы не зависеть от dotenv) ---
